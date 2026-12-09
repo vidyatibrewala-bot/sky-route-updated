@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyRoute AI | Pan-India Medical Network</title>
+    <!-- Professional Typeface -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Leaflet Lib -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="mission-ready">
+    
+    <!-- Top Command HUD -->
+    <header class="top-hud glass-panel">
+        <div class="hud-left">
+            <h1>SKYROUTE <span class="accent-blue">AI COMMAND</span></h1>
+        </div>
+        
+        <!-- Pan-India Search Command -->
+        <div class="hud-center search-sector">
+            <div class="search-box">
+                <span class="search-icon">🛰️</span>
+                <input type="text" id="city-search" placeholder="Search City/Region in India..." value="Shimla">
+                <button id="btn-search">GOTO SECTOR</button>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div id="status-badge" class="status-badge hidden">MISSION STATUS</div>
+            <button id="btn-reset" class="btn-reset">↺ RESET MISSION</button>
+        </div>
+    </header>
+
+    <!-- Live Impact Metrics Comparison Bar -->
+    <section class="impact-bar glass-panel" aria-label="Live Impact Metrics">
+        <div class="impact-metrics-group">
+            <div class="impact-metric">
+                <span class="impact-icon">🚑</span>
+                <div class="impact-meta">
+                    <span class="impact-label">ROAD / AMBULANCE ETA</span>
+                    <span id="impact-road-eta" class="impact-value">--:-- <small>(Lock Target)</small></span>
+                </div>
+            </div>
+            <div class="impact-divider"></div>
+            <div class="impact-metric">
+                <span class="impact-icon">🚁</span>
+                <div class="impact-meta">
+                    <span class="impact-label">SKYROUTE DRONE ETA</span>
+                    <span id="impact-drone-eta" class="impact-value accent-blue">--:-- <small>(Standby)</small></span>
+                </div>
+            </div>
+            <div class="impact-divider"></div>
+            <div class="impact-metric impact-highlight">
+                <span class="impact-icon">⚡</span>
+                <div class="impact-meta">
+                    <span class="impact-label">LIVE TIME SAVED</span>
+                    <span id="impact-time-saved" class="impact-value text-green">--:-- <small>(Awaiting Route)</small></span>
+                </div>
+            </div>
+        </div>
+        <div class="impact-badges-group">
+            <span id="impact-delivery-pill" class="hud-pill pill-blue">🛬 SAFE PAD LANDING</span>
+            <span id="impact-cold-pill" class="hud-pill pill-green">❄️ 3.8°C COLD-CHAIN OK</span>
+            <span id="impact-geofence-pill" class="hud-pill pill-amber">🔒 LOCKED OUTSIDE GEOFENCE</span>
+        </div>
+    </section>
+
+    <div class="layout-container">
+        <!-- Dashboard Sidebar (Command nexus) -->
+        <aside class="side-panel glass-panel" id="side-panel">
+            <div class="sidebar-sticky-top">
+                <div class="panel-title-row">
+                    <h2 class="panel-title">Operations Console</h2>
+                    <button id="btn-extend-sidebar" class="btn-extend-sidebar" type="button" title="Toggle Vertical Panel Extension">↕️ Extend</button>
+                </div>
+
+                <!-- Always-Visible Live Status Banner -->
+                <div class="side-section action-log-container mb-12">
+                    <h2 id="action-log" class="action-log">Uplink Established. Initializing Scan...</h2>
+                </div>
+
+                <!-- Sleek 4-Tab Command Navigation -->
+                <nav class="console-tabs" id="console-tabs" aria-label="Console Sections">
+                    <button type="button" class="ctab active" data-tab="tab-mission">🚀 Mission</button>
+                    <button type="button" class="ctab" data-tab="tab-hospitals">🏥 Hospitals</button>
+                    <button type="button" class="ctab" data-tab="tab-network">🌐 Network</button>
+                    <button type="button" class="ctab" data-tab="tab-delivery">🔐 Delivery</button>
+                </nav>
+            </div>
+
+            <!-- TAB 1: MISSION (Telemetry, Cold-Chain, AED, Pilot Mode) -->
+            <div id="tab-mission" class="console-tab-pane active">
+                <!-- 112 Emergency Bystander Mode & Smart Address Dispatch -->
+                <div class="side-section mb-15 aed-panel" id="aed-panel">
+                    <div class="section-header-row">
+                        <h3>🚨 112 Cardio &amp; Landing Dispatch</h3>
+                        <span id="aed-mode-badge" class="mini-badge badge-muted">STANDBY</span>
+                    </div>
+                    <p class="hint-text" style="margin-bottom:8px;">Type any address or command (e.g. <i>&quot;cardio at Vaishali Nagar&quot;</i> or <i>&quot;emergency landing near SMS Hospital&quot;</i>).</p>
+
+                    <!-- Smart Address / Natural-Language Intent Input -->
+                    <div class="smart-addr-box">
+                        <div class="smart-addr-row">
+                            <input type="text" id="smart-location-input" class="smart-addr-input" placeholder="Enter address or e.g. 'cardio at MI Road Jaipur'..." autocomplete="off">
+                            <button id="btn-smart-resolve" class="btn-smart-go" type="button" title="Understand &amp; Lock Location">✨ GO</button>
+                        </div>
+                        <div class="smart-addr-intent-btns">
+                            <button id="btn-addr-cardio" class="btn-intent btn-intent-cardio" type="button">🫀 Cardio 112 Pin</button>
+                            <button id="btn-addr-landing" class="btn-intent btn-intent-landing" type="button">🛬 Emergency Landing</button>
+                        </div>
+                        <div id="smart-intent-feedback" class="smart-intent-feedback hidden"></div>
+                    </div>
+
+                    <div class="aed-actions-row" style="margin-top:8px;">
+                        <button id="btn-aed-sos-pin" class="btn-aed-dispatch" type="button">📞 Quick 112 OHCA Call (Auto GPS)</button>
+                        <button id="btn-gmaps-smart" class="btn-gmaps-mini" type="button" title="Preview locked location in Google Maps">🗺️</button>
+                    </div>
+                    <div id="aed-comparison-card" class="aed-comparison-card hidden">
+                        <div class="aed-comp-header">
+                            <span>⚡ 112 OHCA GOLDEN WINDOW</span>
+                            <span id="aed-survival-tag" class="mini-badge badge-green">CRITICAL SAVE</span>
+                        </div>
+                        <div class="aed-comp-grid">
+                            <div class="aed-comp-col">
+                                <label>🚑 Ambulance ETA</label>
+                                <strong id="aed-road-eta">18 mins</strong>
+                            </div>
+                            <div class="aed-comp-col">
+                                <label>🚁 Drone AED ETA</label>
+                                <strong id="aed-drone-eta" class="accent-blue">4 mins</strong>
+                            </div>
+                            <div class="aed-comp-col">
+                                <label>❤️ Survival Boost</label>
+                                <strong id="aed-time-saved" class="text-green">+58%</strong>
+                            </div>
+                        </div>
+                        <div id="aed-bystander-status" class="aed-bystander-status">
+                            📞 112 OHCA Linked • Bystander alerted to stand clear for AED drop
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Telemetry & UTM Deconfliction -->
+                <div class="side-section mb-15">
+                    <h3>Live Telemetry &amp; UTM</h3>
+                    <div class="telemetry-grid">
+                        <div class="tel-item" id="battery-box">
+                            <label>Battery</label>
+                            <div class="battery-bg-v">
+                                <div id="battery-bar" class="battery-fill-v"></div>
+                            </div>
+                            <span id="battery-val">100%</span>
+                        </div>
+                        <div class="tel-text">
+                            <div id="weather-badge" class="metric-badge-v weather-clear">☀️ Weather: <b>CLEAR</b></div>
+                            <div id="hazard-badge" class="metric-badge-v">⚠️ Facilities Found: <b>0</b></div>
+                            <div id="speed-badge" class="metric-badge-v" style="border-color:var(--acc-blue); color:var(--acc-blue)">🚀 Speed: <b style="color:#fff">0 km/h</b></div>
+                            <div id="utm-altitude-badge" class="metric-badge-v utm-badge-clear">🛫 Alt: <b>120m</b> | <b>CORRIDOR-A</b></div>
+                            <div id="signal-badge" class="signal-badge hidden">SIGNAL: LOW POWER</div>
+                        </div>
+                    </div>
+                    <div class="utm-control-row">
+                        <button id="btn-utm-conflict" class="btn-utm-conflict" type="button">🛩️ Simulate Airspace Conflict (UTM)</button>
+                        <button id="btn-utm-clear" class="btn-utm-clear hidden" type="button">✅ Clear UTM</button>
+                    </div>
+                </div>
+
+                <!-- Cargo Payload & Cold-Chain Monitoring -->
+                <div class="side-section mb-15 cargo-panel">
+                    <div class="section-header-row">
+                        <h3>Payload &amp; Cold-Chain</h3>
+                        <span id="coldchain-badge" class="mini-badge badge-green">2–6°C SAFE</span>
+                    </div>
+                    <div id="cargo-display" class="cargo-container">
+                        <div class="cargo-header">
+                            <span id="cargo-icon" class="cargo-icon">📦</span>
+                            <div class="cargo-info">
+                                <div id="cargo-name" class="cargo-name">Initializing...</div>
+                                <div id="cargo-type" class="cargo-type">SCANNING CONTENT</div>
+                            </div>
+                        </div>
+                        <div class="cargo-stats">
+                            <div class="cargo-stat">
+                                <label>Priority</label>
+                                <span id="cargo-priority" class="priority-tag">NORMAL</span>
+                            </div>
+                            <div class="cargo-stat">
+                                <label>Weight</label>
+                                <span id="cargo-weight">0.0 kg</span>
+                            </div>
+                            <div class="cargo-stat">
+                                <label>Box Temp</label>
+                                <span id="coldchain-temp-val" class="temp-readout text-green">3.8°C</span>
+                            </div>
+                        </div>
+
+                        <div class="coldchain-box" id="coldchain-box">
+                            <div class="coldchain-scale">
+                                <span>0°C</span>
+                                <span class="safe-zone-label">Target: 2°C – 6°C</span>
+                                <span>12°C</span>
+                            </div>
+                            <div class="coldchain-bar-track">
+                                <div class="coldchain-safe-window"></div>
+                                <div id="coldchain-bar-fill" class="coldchain-bar-fill" style="width: 32%;"></div>
+                            </div>
+                            <div id="coldchain-diversion-note" class="coldchain-note hidden">
+                                ⚠️ Excursion detected! Auto-diverting to nearest Cold-Storage Hub.
+                            </div>
+                            <div class="coldchain-actions">
+                                <button id="btn-temp-spike" class="btn-spike" type="button">🌡️ Simulate Temp Spike (&gt;6°C)</button>
+                                <button id="btn-temp-stabilize" class="btn-stabilize hidden" type="button">❄️ Re-Chill</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Control Systems -->
+                <div class="side-section mb-15">
+                    <h3>Pilot Control Mode</h3>
+                    <div class="mode-toggles-vertical">
+                        <button id="mode-ai" class="btn-mode active">Autonomous Auto-Pilot (AI)</button>
+                        <button id="mode-manual" class="btn-mode">Manual Override Control</button>
+                    </div>
+                </div>
+
+                <!-- Operations Control (D-PAD) -->
+                <div id="dpad-controls" class="side-section dpad-box hidden">
+                    <div class="dpad-layout">
+                        <button class="dpad-btn" id="btn-up">▲</button>
+                        <div class="dpad-row">
+                            <button class="dpad-btn" id="btn-left">◀</button>
+                            <button class="dpad-btn" id="btn-down">▼</button>
+                            <button class="dpad-btn" id="btn-right">▶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: HOSPITALS (Pan-India Big + Small Directory & Sector GPS) -->
+            <div id="tab-hospitals" class="console-tab-pane">
+                <div class="side-section mb-15 hospital-directory-panel">
+                    <div class="section-header-row">
+                        <h3>Hospitals &amp; Addresses</h3>
+                        <span id="hospital-count-badge" class="mini-badge badge-blue">0 FOUND</span>
+                    </div>
+                    <input type="text" id="hospital-filter-input" class="hospital-filter-input" placeholder="Search any big/small hospital or address..." autocomplete="off">
+                    <div class="hospital-type-tabs" id="hospital-type-tabs">
+                        <button type="button" class="htab active" data-filter="ALL">All</button>
+                        <button type="button" class="htab" data-filter="MAJOR">🏥 Major</button>
+                        <button type="button" class="htab" data-filter="SMALL">🩺 Small / Clinics</button>
+                    </div>
+                    <div id="hospital-directory-list" class="hospital-directory-list hospital-directory-tall">
+                        <div class="empty-history">SCANNING INDIA SECTOR HOSPITALS...</div>
+                    </div>
+                </div>
+
+                <div class="side-section mb-15">
+                    <h3>Sector Coordinates</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Grid Latitude</label>
+                            <input type="number" id="target-lat" step="0.0001" readonly>
+                        </div>
+                        <div class="input-group">
+                            <label>Grid Longitude</label>
+                            <input type="number" id="target-lng" step="0.0001" readonly>
+                        </div>
+                    </div>
+                    <p class="hint-text">Click map or any Hospital card to lock destination.</p>
+                    <button id="btn-gmaps-target" class="btn-gmaps-wide" type="button">🗺️ Preview Locked Location in Google Maps</button>
+                </div>
+            </div>
+
+            <!-- TAB 3: NETWORK (Fleet Swarm, Relay-Hop, Metro Air-Bridge) -->
+            <div id="tab-network" class="console-tab-pane">
+                <div class="side-section mb-15 fleet-panel">
+                    <div class="section-header-row">
+                        <h3>Active Fleet (Swarm)</h3>
+                        <span id="relay-mode-badge" class="mini-badge badge-muted">DIRECT</span>
+                    </div>
+                    <div class="fleet-grid">
+                        <div class="fleet-drone active-fleet" id="fleet-alpha">
+                            <span class="f-icon">🚁</span>
+                            <div class="f-text">
+                                <span class="f-name">SR-ALPHA <small class="f-range">(1.8 km Leg 1)</small></span>
+                                <span id="fleet-alpha-status" class="f-status text-green">Online • Primary</span>
+                            </div>
+                        </div>
+                        <div class="fleet-drone" id="fleet-beta">
+                            <span class="f-icon">🛸</span>
+                            <div class="f-text">
+                                <span class="f-name">SR-BETA <small class="f-range">(4.5 km Leg 2)</small></span>
+                                <span id="fleet-beta-status" class="f-status text-blue">Patrol</span>
+                            </div>
+                        </div>
+                        <div class="fleet-drone" id="fleet-gamma">
+                            <span class="f-icon">🛸</span>
+                            <div class="f-text">
+                                <span class="f-name">SR-GAMMA <small class="f-range">(Reserve)</small></span>
+                                <span id="fleet-gamma-status" class="f-status text-blue">Patrol</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Relay-Hop Range Extension Controls -->
+                    <div class="relay-control-box">
+                        <label class="toggle-row" for="toggle-relay-hop">
+                            <span class="toggle-label">
+                                <strong>🔁 Relay-Hop Routing</strong>
+                                <small>SR-ALPHA ➔ Hub ➔ SR-BETA</small>
+                            </span>
+                            <input type="checkbox" id="toggle-relay-hop" class="toggle-input">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <div id="relay-status-panel" class="relay-status-panel">
+                            <div class="relay-row">
+                                <span>Handoff Status</span>
+                                <span id="relay-handoff-status" class="relay-state-tag">STANDBY (DIRECT)</span>
+                            </div>
+                            <div class="relay-row">
+                                <span>Relay Hub</span>
+                                <span id="relay-hub-name" class="relay-val">Auto-Select</span>
+                            </div>
+                            <div class="relay-row">
+                                <span>Distance Covered</span>
+                                <span id="relay-distance-val" class="relay-val">0.00 km (Total)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metro Air-Bridge Network -->
+                    <div class="relay-control-box">
+                        <label class="toggle-row" for="toggle-airbridge">
+                            <span class="toggle-label">
+                                <strong>🌐 Metro Air-Bridge Network</strong>
+                                <small>Hospitals • Blood Banks • Pathology Labs</small>
+                            </span>
+                            <input type="checkbox" id="toggle-airbridge" class="toggle-input">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <div id="airbridge-status-panel" class="relay-status-panel hidden">
+                            <div class="relay-row">
+                                <span>Network Nodes</span>
+                                <span id="airbridge-nodes-count" class="relay-val text-green">5 Hubs Connected</span>
+                            </div>
+                            <div class="relay-row">
+                                <span>Active Shuttles</span>
+                                <span id="airbridge-shuttle-status" class="relay-state-tag">2 AUTOMATED LOOPS</span>
+                            </div>
+                            <div class="relay-row">
+                                <span>Samples / Blood Moved</span>
+                                <span id="airbridge-loops-count" class="relay-val">0 Deliveries</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: DELIVERY & LOGS (Drop Modes, Geofence + OTP, Mission History) -->
+            <div id="tab-delivery" class="console-tab-pane">
+                <div class="side-section mb-15 security-panel">
+                    <div class="section-header-row">
+                        <h3>Delivery &amp; Payload Security</h3>
+                        <span id="geofence-lock-badge" class="mini-badge badge-amber">LOCKED</span>
+                    </div>
+
+                    <div class="delivery-mode-group">
+                        <label class="sub-label">Delivery Mode</label>
+                        <div class="segmented-control-3">
+                            <button id="delivery-mode-pad" class="seg-btn active" type="button">🛬 Hospital Hub Landing</button>
+                            <button id="delivery-mode-winch" class="seg-btn" type="button">🪝 Winch Drop (No Landing)</button>
+                            <button id="delivery-mode-tether" class="seg-btn" type="button">🎯 Patient Home Tether Drop</button>
+                        </div>
+                    </div>
+
+                    <div id="tether-telemetry-box" class="tether-telemetry-box hidden">
+                        <div class="tether-row">
+                            <span>Drop-Zone Precision</span>
+                            <strong id="tether-precision-val" class="text-green">±1.6m (2.0m Safe Zone)</strong>
+                        </div>
+                        <div class="tether-row">
+                            <span>Tether Release Telemetry</span>
+                            <strong id="tether-line-val">Hover 18m • Line Armed</strong>
+                        </div>
+                    </div>
+
+                    <div id="geofence-status-box" class="geofence-box locked">
+                        <div class="geo-status-line">
+                            <span id="geofence-icon">🔒</span>
+                            <span id="geofence-status-text">Locked Outside Geofence</span>
+                        </div>
+                        <small id="geofence-distance-text" class="geo-subtext">Destination radius: 180m • Lock active in transit</small>
+                    </div>
+
+                    <div class="otp-box">
+                        <div class="otp-header-row">
+                            <span class="sub-label">4-Digit Receiver OTP Lock</span>
+                            <div class="otp-gen-controls">
+                                <span id="otp-generated-preview" class="otp-preview" title="Receiver Dispatch OTP">OTP: <b id="otp-code-display">••••</b></span>
+                                <button id="btn-toggle-otp-view" class="btn-mini-icon" type="button" title="Show/Hide Receiver OTP">👁️</button>
+                                <button id="btn-gen-otp" class="btn-mini" type="button">🎲 New</button>
+                            </div>
+                        </div>
+                        <div class="otp-input-row">
+                            <input type="text" id="otp-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="Enter 4-digit OTP" autocomplete="off">
+                            <button id="btn-verify-otp" class="btn-verify-otp" type="button" disabled>🔓 Release</button>
+                        </div>
+                        <div class="otp-footer-row">
+                            <span id="otp-feedback" class="otp-feedback">Tamper-proof box sealed until destination geofence.</span>
+                            <button id="btn-autofill-otp" class="btn-link-mini hidden" type="button">Use Receiver OTP</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Global Mission History -->
+                <div class="side-section history-panel flex-fill">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3 style="margin-bottom:0;">Global Mission History</h3>
+                        <button id="btn-export-logs" style="background:var(--acc-blue); border:none; color:#fff; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer; padding:5px 10px;">💾 SAVE CSV</button>
+                    </div>
+                    <div id="history-list" class="history-list-container" style="margin-top:10px;">
+                        <div class="empty-history">NO RECENT SORTIES LOGGED</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vertical Drag-to-Extend Handle -->
+            <div id="sidebar-v-resize" class="sidebar-v-resize" role="separator" aria-orientation="horizontal" title="Drag vertically to extend or shrink side panel">
+                <span>⋯ ↕ Drag to Extend Vertically ⋯</span>
+            </div>
+        </aside>
+
+        <!-- Draggable Vertical Partition Line -->
+        <div id="sidebar-partition-resizer" class="sidebar-partition-resizer" role="separator" aria-orientation="vertical" title="Drag left or right to resize side panel (double-click to reset)">
+            <div class="partition-grip">↔</div>
+        </div>
+
+        <!-- Tactical Satellite Feed -->
+        <main class="map-wrapper">
+            <div id="map" class="map-container"></div>
+            
+            <!-- Dynamic Weather Overlays -->
+            <div id="weather-effect-overlay" class="weather-effect-overlay hidden"></div>
+
+            <!-- FPV Camera Picture-in-Picture -->
+            <div id="fpv-camera" class="fpv-camera hidden">
+                <div class="fpv-scanline"></div>
+                <div class="fpv-noise"></div>
+                <div class="fpv-crosshair">+</div>
+                <div class="fpv-label" id="fpv-label">● REC FPV-ALPHA</div>
+                <div class="fpv-coord" id="fpv-coord">N: 31.10 E: 77.17</div>
+            </div>
+
+            <!-- Signal Lost Overlay (Flicker Effect) -->
+            <div id="signal-lost-overlay" class="signal-lost-overlay hidden"></div>
+            
+            <!-- Mission Review Analytics Modal -->
+            <div id="mission-review-modal" class="mission-review-overlay hidden">
+                <div class="review-card glass-panel">
+                    <div class="review-header">
+                        <h2>MISSION DEBRIEF</h2>
+                        <div id="review-grade" class="grade-badge">A+</div>
+                    </div>
+                    <div class="review-body">
+                        <div class="stat-row">
+                            <div class="stat-item">
+                                <label>STATUS</label>
+                                <span id="review-status">SUCCESSFUL DELIVERY</span>
+                            </div>
+                            <div class="stat-item">
+                                <label>DESTINATION</label>
+                                <span id="review-dest">SHIMLA CENTRAL</span>
+                            </div>
+                        </div>
+                        <div class="vis-container">
+                            <div class="vis-item">
+                                <label>BATTERY EFFICIENCY</label>
+                                <div class="prog-bar-container"><div id="review-battery-bar" class="prog-bar"></div></div>
+                            </div>
+                        </div>
+                        <div class="review-grid">
+                            <div class="metric-box">
+                                <span class="m-label">DISTANCE</span>
+                                <span id="review-dist" class="m-val">4.2 KM</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="m-label">FLT TIME</span>
+                                <span id="review-time" class="m-val">00:00</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="m-label">TRGT DIST</span>
+                                <span id="review-trgt-dist" class="m-val">0.0 KM</span>
+                            </div>
+                        </div>
+                        <div class="review-extra-row" id="review-extra-row">
+                            <span id="review-mode-tag" class="hud-pill pill-blue">🛬 SAFE PAD</span>
+                            <span id="review-cold-tag" class="hud-pill pill-green">❄️ 3.8°C OK</span>
+                            <span id="review-saved-tag" class="hud-pill pill-green">⚡ TIME SAVED: --</span>
+                        </div>
+                        
+                        <!-- AI Rating / Review Block -->
+                        <div class="rating-box" style="text-align: center; margin-bottom: 20px; background: rgba(255,255,255,0.02); padding: 10px; border-radius: 10px;">
+                            <span style="font-size: 10px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight:800;">RATE AI FLIGHT PERFORMANCE</span>
+                            <div id="star-rating" style="font-size: 24px; cursor: pointer;">
+                                <span class="star" data-val="1">☆</span>
+                                <span class="star" data-val="2">☆</span>
+                                <span class="star" data-val="3">☆</span>
+                                <span class="star" data-val="4">☆</span>
+                                <span class="star" data-val="5">☆</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="review-footer">
+                        <button id="btn-review-close" class="btn-review-close">DISMISS COMMAND SUMMARY</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pre-Flight Cargo Configuration Modal -->
+            <div id="cargo-modal" class="mission-review-overlay hidden">
+                <div class="review-card glass-panel" style="width: 500px;">
+                    <div class="review-header">
+                        <h2>BASE STATION INVENTORY</h2>
+                        <div class="grade-badge" style="background:var(--acc-blue); font-size:16px;">📦</div>
+                    </div>
+                    <div class="alert-content" style="text-align:left; margin-bottom:15px; color:#94a3b8; font-size:12px;">
+                        Select payload for drone SR-ALPHA before authorizing launch.
+                    </div>
+                    <div class="cargo-grid" id="cargo-selection-grid">
+                        <!-- Populated via JS -->
+                    </div>
+                    <div class="review-footer mt-15">
+                        <button id="btn-confirm-cargo" class="btn-review-close focus-btn">AUTHORIZE TAKEOFF ❯</button>
+                        <button id="btn-cancel-cargo" class="btn-review-close" style="margin-top:10px; background:rgba(255,255,255,0.05); color:#94a3b8; border-color:transparent;">CANCEL</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 10% Battery Pop-out -->
+            <div id="critical-alert" class="critical-alert hidden">
+                <div class="alert-content">
+                    <h2>⚠️ CRITICAL SIGNAL LOSS</h2>
+                    <p>Battery below 10%. Command Link Unstable. Seek Hospital Sector Immediately.</p>
+                    <button onclick="this.parentElement.parentElement.classList.add('hidden')">ACKNOWLEDGE</button>
+                </div>
+            </div>
+            
+            <!-- Cold-Chain Excursion Alert Banner -->
+            <div id="coldchain-alert-banner" class="map-alert-banner alert-cold hidden">
+                <span class="alert-banner-icon">🌡️</span>
+                <div class="alert-banner-text">
+                    <strong id="coldchain-alert-title">COLD-CHAIN EXCURSION (&gt;6°C)</strong>
+                    <span id="coldchain-alert-desc">Auto-rerouting to nearest Cold-Storage Hub...</span>
+                </div>
+            </div>
+
+            <!-- Relay-Hop Handoff Banner -->
+            <div id="relay-handoff-banner" class="map-alert-banner alert-relay hidden">
+                <span class="alert-banner-icon">🔁</span>
+                <div class="alert-banner-text">
+                    <strong>RELAY-HOP PAYLOAD HANDOFF</strong>
+                    <span id="relay-banner-desc">SR-ALPHA transferring payload to SR-BETA...</span>
+                </div>
+            </div>
+
+            <!-- Google Maps Embed Preview Modal -->
+            <div id="gmaps-preview-modal" class="mission-review-overlay hidden">
+                <div class="review-card glass-panel gmaps-modal-card">
+                    <div class="review-header" style="margin-bottom:12px;">
+                        <div style="min-width:0; padding-right:12px;">
+                            <h2 id="gmaps-modal-title" style="font-size:16px; letter-spacing:1.2px;">GOOGLE MAPS PREVIEW</h2>
+                            <small id="gmaps-modal-subtitle" style="color:#93c5fd; font-size:12px; display:block; margin-top:3px;">Select any hospital or address</small>
+                        </div>
+                        <button id="btn-gmaps-close" class="btn-gmaps-close" type="button" title="Close Preview">✕</button>
+                    </div>
+
+                    <div class="gmaps-key-bar">
+                        <span class="gmaps-key-label">🔑 API Key:</span>
+                        <input type="password" id="gmaps-api-key-input" placeholder="Paste Google Maps Embed API key (or use free preview)..." autocomplete="off">
+                        <button id="btn-gmaps-save-key" class="btn-mini" type="button">Save Key</button>
+                        <button id="btn-gmaps-free" class="btn-mini" type="button" title="Switch to free keyless Google Maps embed">Free Preview</button>
+                    </div>
+
+                    <div class="gmaps-frame-wrap">
+                        <iframe
+                            id="gmaps-embed-frame"
+                            width="600"
+                            height="450"
+                            style="border:0"
+                            loading="lazy"
+                            allowfullscreen
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            src="about:blank">
+                        </iframe>
+                    </div>
+
+                    <div class="gmaps-modal-footer">
+                        <div class="gmaps-mode-group">
+                            <button id="btn-gmaps-place" class="btn-mini active" type="button">📍 Place View</button>
+                            <button id="btn-gmaps-dir" class="btn-mini" type="button">🚗 Road Route</button>
+                        </div>
+                        <a id="gmaps-external-link" class="btn-gmaps-ext" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">↗ Open in Google Maps</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- UTM Automated Airspace Deconfliction Banner -->
+            <div id="utm-alert-banner" class="map-alert-banner alert-utm hidden">
+                <span class="alert-banner-icon">🛩️</span>
+                <div class="alert-banner-text">
+                    <strong id="utm-alert-title">UTM AIRSPACE DECONFLICTION ACTIVE</strong>
+                    <span id="utm-alert-desc">Incoming Air-Ambulance detected! Dropping altitude 120m ➔ 60m &amp; shifting to Corridor-B.</span>
+                </div>
+            </div>
+
+            <!-- Receiver OTP Release Modal upon Arrival -->
+            <div id="otp-arrival-modal" class="mission-review-overlay hidden">
+                <div class="review-card glass-panel otp-modal-card">
+                    <div class="review-header">
+                        <div>
+                            <h2 style="font-size:18px; letter-spacing:2px;">TAMPER-PROOF RELEASE</h2>
+                            <small id="otp-modal-subtitle" style="color:var(--acc-green); font-weight:700;">🔓 UNLOCKED INSIDE DESTINATION GEOFENCE</small>
+                        </div>
+                        <div class="grade-badge" style="background:var(--acc-green); font-size:20px; width:48px; height:48px;">🔐</div>
+                    </div>
+                    <p id="otp-modal-mode-desc" style="font-size:12px; color:#cbd5e1; margin-bottom:14px; line-height:1.5;">
+                        Drone arrived at destination geofence. Enter the 4-digit Receiver OTP to unlock the medical payload box.
+                    </p>
+                    <div class="otp-modal-dispatch-box">
+                        <span>Receiver Dispatch OTP:</span>
+                        <strong id="otp-modal-code-hint">••••</strong>
+                    </div>
+                    <div class="otp-input-row" style="margin:14px 0 8px;">
+                        <input type="text" id="otp-modal-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="4-Digit OTP" autocomplete="off">
+                        <button id="btn-modal-verify-otp" class="btn-verify-otp" type="button">🔓 VERIFY &amp; RELEASE</button>
+                    </div>
+                    <div id="otp-modal-feedback" class="otp-feedback" style="margin-bottom:14px;">Awaiting 4-digit receiver confirmation...</div>
+                    <div style="display:flex; gap:10px;">
+                        <button id="btn-modal-autofill" class="btn-review-close" style="padding:10px; font-size:11px;" type="button">⚡ AUTO-FILL RECEIVER OTP</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic "No Landing Zone" Badge -->
+            <div id="no-landing-badge" class="no-landing-badge hidden">
+                <span class="warning-icon">⛔</span>
+                RESTRICTED: NO LANDING ZONE
+            </div>
+
+            <!-- Flight Reticle -->
+            <div id="reticle" class="targeting-reticle hidden">
+                <div class="reticle-line h"></div>
+                <div class="reticle-line v"></div>
+                <div class="reticle-label">TARGET GPS: (0, 0)</div>
+            </div>
+
+            <!-- Launch HUD -->
+            <div class="floating-controls glass-panel">
+                <div class="action-buttons">
+                    <button id="btn-start" class="btn-start btn-pulse">▶ Launch Delivery Sequence</button>
+                    <button id="btn-emergency" class="btn-emergency">⚠️ Emergency Landing</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
