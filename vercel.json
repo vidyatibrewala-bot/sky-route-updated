@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "echo 'Skipping Python install for static frontend'",
-  "buildCommand": "rm -rf public && mkdir -p public && cp -r frontend/. public/",
+  "buildCommand": "rm -rf public && mkdir -p public && if [ -d frontend ]; then cp -r frontend/* public/; elif [ -f index.html ]; then cp -r index.html style.css app.js assets public/; fi",
   "outputDirectory": "public",
   "cleanUrls": true
 }
