@@ -10,7 +10,10 @@ venv/
 env/
 build/
 dist/
+public/
+.vercel/
 *.egg-info/
 *.mp4
 skyroute.zip
+
 
